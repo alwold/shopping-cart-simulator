@@ -11,6 +11,16 @@ class CartItem:
     price: float
     quantity: int = 1
 
+@dataclass
+class Order:
+    order_id: str
+    customer_email: str
+    items: [CartItem]
+    subtotal: float
+    discount: float
+    tax: float
+    total: float
+    timestamp: str
 
 class Cart:
     def __init__(self, customer_email: str):
@@ -37,16 +47,16 @@ class Cart:
         tax = discounted_subtotal * tax_rate
         total = discounted_subtotal + tax
 
-        order = {
-            "order_id": datetime.now().strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:6],
-            "customer_email": self.customer_email,
-            "items": [asdict(item) for item in self.items],
-            "subtotal": round(subtotal, 2),
-            "discount": round(discount, 2),
-            "tax": round(tax, 2),
-            "total": round(total, 2),
-            "timestamp": datetime.now().isoformat(),
-        }
+        order = Order(
+            order_id=datetime.now().strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:6],
+            customer_email=self.customer_email,
+            items=[asdict(item) for item in self.items],
+            subtotal=round(subtotal, 2),
+            discount=round(discount, 2),
+            tax=round(tax, 2),
+            total=round(total, 2),
+            timestamp=datetime.now().isoformat()
+        )
 
         save_order(order)
         send_confirmation_email(order)
@@ -56,38 +66,38 @@ class Cart:
 
 def save_order(order: dict):
     os.makedirs("orders", exist_ok=True)
-    path = os.path.join("orders", f"order_{order['order_id']}.json")
+    path = os.path.join("orders", f"order_{order.order_id}.json")
     with open(path, "w") as f:
-        json.dump(order, f, indent=2)
+        json.dump(order.__dict__, f, indent=2)
     print(f"Order saved: {path}")
 
 
 def send_confirmation_email(order: dict):
     os.makedirs("emails", exist_ok=True)
-    path = os.path.join("emails", f"confirmation_{order['order_id']}.txt")
+    path = os.path.join("emails", f"confirmation_{order.order_id}.txt")
 
     lines = [
-        f"To: {order['customer_email']}",
-        f"Subject: Order Confirmation #{order['order_id']}",
+        f"To: {order.customer_email}",
+        f"Subject: Order Confirmation #{order.order_id}",
         "",
         f"Thank you for your order!",
         "",
         "Items:",
     ]
-    for item in order["items"]:
+    for item in order.items:
         lines.append(f"  {item['name']} x{item['quantity']}  ${item['price']:.2f} each")
 
     lines += [
         "",
-        f"Subtotal:  ${order['subtotal']:.2f}",
+        f"Subtotal:  ${order.subtotal:.2f}",
     ]
-    if order["discount"] > 0:
-        lines.append(f"Discount (loyalty 10%): -${order['discount']:.2f}")
+    if order.discount > 0:
+        lines.append(f"Discount (loyalty 10%): -${order.discount:.2f}")
     lines += [
-        f"Tax:       ${order['tax']:.2f}",
-        f"Total:     ${order['total']:.2f}",
+        f"Tax:       ${order.tax:.2f}",
+        f"Total:     ${order.total:.2f}",
         "",
-        f"Order placed: {order['timestamp']}",
+        f"Order placed: {order.timestamp}",
     ]
 
     with open(path, "w") as f:
