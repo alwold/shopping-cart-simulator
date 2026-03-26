@@ -58,9 +58,6 @@ class Cart:
             timestamp=datetime.now().isoformat()
         )
 
-        save_order(order)
-        send_confirmation_email(order)
-
         return order
 
 
