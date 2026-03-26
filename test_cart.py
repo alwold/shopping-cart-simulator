@@ -1,5 +1,5 @@
 import pytest
-from cart import Cart, CartItem
+from cart import Cart, CartItem, Order
 
 
 def test_add_item():
@@ -119,3 +119,66 @@ def test_checkout_order_has_id_and_timestamp():
     order = cart.checkout()
     assert order.order_id
     assert order.timestamp
+
+
+def test_order_email_without_discount():
+    order = Order(
+        order_id="20260326120000-abc123",
+        customer_email="alice@example.com",
+        items=[
+            {"name": "Widget", "price": 9.99, "quantity": 2},
+            {"name": "Gadget", "price": 5.00, "quantity": 1},
+        ],
+        subtotal=24.98,
+        discount=0.0,
+        tax=2.00,
+        total=26.98,
+        timestamp="2026-03-26T12:00:00",
+    )
+    expected = (
+        "To: alice@example.com\n"
+        "Subject: Order Confirmation #20260326120000-abc123\n"
+        "\n"
+        "Thank you for your order!\n"
+        "\n"
+        "Items:\n"
+        "  Widget x2  $9.99 each\n"
+        "  Gadget x1  $5.00 each\n"
+        "\n"
+        "Subtotal:  $24.98\n"
+        "Tax:       $2.00\n"
+        "Total:     $26.98\n"
+        "\n"
+        "Order placed: 2026-03-26T12:00:00"
+    )
+    assert order.email() == expected
+
+
+def test_order_email_with_discount():
+    order = Order(
+        order_id="20260326120000-abc123",
+        customer_email="alice@example.com",
+        items=[{"name": "Expensive Thing", "price": 200.00, "quantity": 1}],
+        subtotal=200.00,
+        discount=20.00,
+        tax=14.40,
+        total=194.40,
+        timestamp="2026-03-26T12:00:00",
+    )
+    expected = (
+        "To: alice@example.com\n"
+        "Subject: Order Confirmation #20260326120000-abc123\n"
+        "\n"
+        "Thank you for your order!\n"
+        "\n"
+        "Items:\n"
+        "  Expensive Thing x1  $200.00 each\n"
+        "\n"
+        "Subtotal:  $200.00\n"
+        "Discount (loyalty 10%): -$20.00\n"
+        "Tax:       $14.40\n"
+        "Total:     $194.40\n"
+        "\n"
+        "Order placed: 2026-03-26T12:00:00"
+    )
+    assert order.email() == expected
