@@ -1,5 +1,7 @@
+import json
+import os
 import pytest
-from cart import Cart, CartItem, Order
+from cart import Cart, CartItem, Order, save_order, send_confirmation_email
 
 
 def test_add_item():
@@ -182,3 +184,36 @@ def test_order_email_with_discount():
         "Order placed: 2026-03-26T12:00:00"
     )
     assert order.email() == expected
+
+def test_save_order_writes_json(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    cart = Cart("alice@example.com")
+    cart.add_item("Widget", 9.99, quantity=2)
+    order = cart.checkout(tax_rate=0.10)
+
+    save_order(order)
+
+    order_file = tmp_path / "orders" / f"order_{order.order_id}.json"
+    assert order_file.exists()
+    data = json.loads(order_file.read_text())
+    assert data["order_id"] == order.order_id
+    assert data["customer_email"] == "alice@example.com"
+    assert data["items"] == [{"name": "Widget", "price": 9.99, "quantity": 2}]
+    assert data["subtotal"] == order.subtotal
+    assert data["discount"] == order.discount
+    assert data["tax"] == order.tax
+    assert data["total"] == order.total
+    assert data["timestamp"] == order.timestamp
+
+
+def test_send_confirmation_email_writes_file(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    cart = Cart("alice@example.com")
+    cart.add_item("Widget", 9.99, quantity=2)
+    order = cart.checkout(tax_rate=0.10)
+
+    send_confirmation_email(order)
+
+    email_file = tmp_path / "emails" / f"confirmation_{order.order_id}.txt"
+    assert email_file.exists()
+    assert email_file.read_text() == order.email()
