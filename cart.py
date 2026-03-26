@@ -22,6 +22,32 @@ class Order:
     total: float
     timestamp: str
 
+    def email(self) -> str:
+        lines = [
+            f"To: {self.customer_email}",
+            f"Subject: Order Confirmation #{self.order_id}",
+            "",
+            f"Thank you for your order!",
+            "",
+            "Items:",
+        ]
+        for item in self.items:
+            lines.append(f"  {item['name']} x{item['quantity']}  ${item['price']:.2f} each")
+
+        lines += [
+            "",
+            f"Subtotal:  ${self.subtotal:.2f}",
+        ]
+        if self.discount > 0:
+            lines.append(f"Discount (loyalty 10%): -${self.discount:.2f}")
+        lines += [
+            f"Tax:       ${self.tax:.2f}",
+            f"Total:     ${self.total:.2f}",
+            "",
+            f"Order placed: {self.timestamp}",
+        ]
+        return "\n".join(lines)
+
 class Cart:
     def __init__(self, customer_email: str):
         self.customer_email = customer_email
@@ -61,7 +87,7 @@ class Cart:
         return order
 
 
-def save_order(order: dict):
+def save_order(order: Order):
     os.makedirs("orders", exist_ok=True)
     path = os.path.join("orders", f"order_{order.order_id}.json")
     with open(path, "w") as f:
@@ -69,34 +95,11 @@ def save_order(order: dict):
     print(f"Order saved: {path}")
 
 
-def send_confirmation_email(order: dict):
+def send_confirmation_email(order: Order):
     os.makedirs("emails", exist_ok=True)
     path = os.path.join("emails", f"confirmation_{order.order_id}.txt")
 
-    lines = [
-        f"To: {order.customer_email}",
-        f"Subject: Order Confirmation #{order.order_id}",
-        "",
-        f"Thank you for your order!",
-        "",
-        "Items:",
-    ]
-    for item in order.items:
-        lines.append(f"  {item['name']} x{item['quantity']}  ${item['price']:.2f} each")
-
-    lines += [
-        "",
-        f"Subtotal:  ${order.subtotal:.2f}",
-    ]
-    if order.discount > 0:
-        lines.append(f"Discount (loyalty 10%): -${order.discount:.2f}")
-    lines += [
-        f"Tax:       ${order.tax:.2f}",
-        f"Total:     ${order.total:.2f}",
-        "",
-        f"Order placed: {order.timestamp}",
-    ]
 
     with open(path, "w") as f:
-        f.write("\n".join(lines))
+        f.write(order.email())
     print(f"Confirmation email written: {path}")
